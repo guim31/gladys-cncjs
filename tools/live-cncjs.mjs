@@ -16,8 +16,9 @@ const url = process.env.CNCJS_URL;
 const gladys = createFakeGladys({
   config: { url, allow_control: true, language: process.env.LANGUAGE ?? 'en' },
 });
+// In the integration image the rootfs is read only: the store goes to /data.
 const app = registerHandlers(gladys, {
-  store: new Store(mkdtempSync(join(tmpdir(), 'cncjs-live-'))),
+  store: new Store(process.env.CNCJS_DATA_DIR || mkdtempSync(join(tmpdir(), 'cncjs-live-'))),
 });
 await gladys.connect();
 await app.ready;
