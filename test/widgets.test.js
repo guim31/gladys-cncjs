@@ -1,77 +1,134 @@
+// The `machine` widget: content rendered exactly as sent (SDK validator, core
+// budget), live tiles bound to features that exist, buttons by state, the
+// settings that hide them, and its actions.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { createCncjs, settle } from './helpers/fakeCncjs.js';
+import { HOST, createWorld, deviceId } from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const ON = { url: HOST, allow_control: true };
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+async function worldIn(name, config = ON) {
+  const cncjs = createCncjs();
+  cncjs.server.set(name);
+  return createWorld({ cncjs, config });
+}
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
+async function content(world, settings = {}, language = 'fr') {
+  const ack = await world.fake.widgetGet('machine', {
+    settings: { device: deviceId(), ...settings },
+    language,
+  });
+  assert.equal(ack.success, true, JSON.stringify(ack));
+  const value = ack.data.content ?? ack.data;
+  assert.deepEqual(validateWidgetContent(value), [], 'rendered exactly as sent');
+  // Every live tile points at a feature of the published device.
+  const features = new Set(world.fake.discoveredDevices[0].features.map((f) => f.external_id));
+  for (const component of value.components) {
+    if (component.device_feature) {
+      assert.ok(features.has(component.device_feature), component.device_feature);
+    }
   }
-});
+  return value;
+}
 
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+const buttons = (value) =>
+  value.components
+    .filter((c) => c.type === 'button')
+    .map((c) => [c.action.key, !!c.action.confirm]);
+const status = (value) =>
+  Object.fromEntries(
+    value.components.find((c) => c.type === 'status').items.map((i) => [i.label, i.value]),
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
-});
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+test('a running job: progress, time left, work position, lines; pause and stop', async (t) => {
+  const world = await worldIn('running');
+  t.after(() => world.app.stop());
+  const value = await content(world);
+  assert.equal(value.ttl_seconds, 30);
+  assert.deepEqual(
+    value.components.filter((c) => c.type !== 'status' && c.type !== 'button').map((c) => c.label),
+    ['Progression', 'Restant', 'X Travail', 'Y Travail', 'Z Travail'],
   );
+  const rows = status(value);
+  assert.equal(rows['État'], 'En marche');
+  assert.equal(rows.Fichier, 'pocket-6mm.nc');
+  assert.equal(rows.Lignes, '9 / 9');
+  assert.deepEqual(buttons(value), [
+    ['pause', false],
+    ['stop', true],
+  ]);
 });
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+test('a paused job: why, resume and stop both confirmed', async (t) => {
+  const world = await worldIn('paused-m6');
+  t.after(() => world.app.stop());
+  const value = await content(world, {}, 'en');
+  assert.equal(status(value).Paused, 'Tool change (M6): M6 T2');
+  assert.deepEqual(buttons(value), [
+    ['resume', true],
+    ['stop', true],
+  ]);
+});
+
+test('at rest, read only, or hidden: no button', async (t) => {
+  const world = await worldIn('completed');
+  t.after(() => world.app.stop());
+  let value = await content(world);
+  assert.deepEqual(buttons(value), []);
+  assert.equal(value.ttl_seconds, 300);
+  assert.equal(status(value)['État'], 'Au repos');
+  world.server.set('running');
+  await settle(60);
+  value = await content(world, { show_buttons: false, show_positions: false });
+  assert.deepEqual(buttons(value), []);
+  assert.equal(value.components.filter((c) => c.type === 'value').length, 1);
+  const readOnly = await worldIn('running', { url: HOST });
+  t.after(() => readOnly.app.stop());
+  assert.deepEqual(buttons(await content(readOnly)), []);
+});
+
+test('no machine chosen, an unknown one, CNCjs down', async (t) => {
+  const world = await worldIn('idle');
+  t.after(() => world.app.stop());
+  let ack = await world.fake.widgetGet('machine', { settings: {}, language: 'de' });
+  assert.match(JSON.stringify(ack.data), /Wähle eine CNCjs-Maschine/);
+  ack = await world.fake.widgetGet('machine', {
+    settings: { device: deviceId('ttyS9') },
+    language: 'es',
+  });
+  assert.match(JSON.stringify(ack.data), /ya no conoce esta máquina/);
+  world.server.down = true;
+  await settle(80);
+  const value = await content(world);
+  assert.equal(status(value)['État'], 'CNCjs injoignable');
+  assert.deepEqual(buttons(value), []);
+});
+
+test('widget actions: green on success, red on refusal', async (t) => {
+  const world = await worldIn('running');
+  t.after(() => world.app.stop());
+  const settings = { device: deviceId() };
+  let ack = await world.fake.widgetAction('machine', 'pause', {}, { settings });
+  assert.equal(ack.success, true);
+  assert.equal(ack.data.message.fr, 'Travail mis en pause.');
+  ack = await world.fake.widgetAction('machine', 'pause', {}, { settings });
+  assert.equal(ack.success, false);
+  assert.equal(ack.error.fr, 'Aucun travail en cours : rien à mettre en pause.');
+  ack = await world.fake.widgetAction('machine', 'stop', {}, { settings });
+  assert.equal(ack.success, true);
+  assert.equal(ack.data.message.es, 'Trabajo detenido.');
+});
+
+test('the widget is refreshed on a state change, not on every read', async (t) => {
+  const world = await worldIn('idle');
+  t.after(() => world.app.stop());
+  const before = world.fake.widgetRefreshes.length;
+  await settle(120);
+  assert.equal(world.fake.widgetRefreshes.length, before, 'nothing changed');
+  world.hub.widgetRefreshAt = 0;
+  world.server.set('running');
+  await settle(60);
+  assert.equal(world.fake.widgetRefreshes.length, before + 1);
 });

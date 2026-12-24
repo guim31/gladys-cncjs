@@ -1,61 +1,140 @@
-# Demo Devices Template
+# CNCjs
 
-This is the user documentation of the integration. Gladys re-hosts this file
-and shows a permanent **Documentation** link to it in the Configuration screen
-(in the user's language, with English as the fallback) — it is when
-configuring that the user needs it most. Keep the short onboarding hints in
-the `section` blocks of the manifest `config_schema`; put the long
-step-by-step (screenshots, troubleshooting…) here.
+Follow from Gladys the CNC mills, routers and lasers driven by
+[CNCjs](https://cnc.js.org/): machine state, positions, job progress, time
+left, and scene triggers when a job starts, pauses, ends or when the machine
+goes into alarm. Grbl, Smoothieware, TinyG, g2core and Marlin
+controllers, as CNCjs drives them.
 
-## What you get
+Developed without the hardware: feedback welcome. It was tested against a real
+CNCjs 1.14.2 driving a simulated Grbl 1.1.
 
-Six demo devices show up after installation: a weather station (real data
-from Open-Meteo), a switch, a dimmable light, a smart plug with power
-metering, a motion sensor and a camera.
+> **Safety.** A CNC machine or a laser can hurt, start a fire or break itself.
+> Gladys never starts a job. Remote control (pause, resume, stop) is off by
+> default: allow it only if nobody can be hurt when the spindle or the laser
+> starts again, and never rely on Gladys as an emergency stop: use the
+> machine's own.
+
+## Prerequisites
+
+- A recent CNCjs (tested with 1.14.2), reachable from Gladys on your network (port 8000 by
+  default).
+- The serial port of your machine **open in CNCjs** (Connection widget, then
+  Open). It stays open when you close the browser. The integration only reads
+  the ports CNCjs has open: it never opens nor closes one.
+- If CNCjs has user accounts (Settings, User Accounts), a user name and its
+  password. Without any account, nothing is needed.
 
 ## Configuration
 
-1. Open the **Configuration** tab of the integration.
-2. Set the **latitude** and **longitude** the demo weather station should
-   observe (they default to Paris), and pick your temperature unit.
-   The **refresh interval** sets how often the weather station and the
-   plug's power are read: every 5 minutes by default, every minute at most.
-3. Save: the devices appear in the **Discovery** tab, ready to be added.
+| Field                        | Role                                                                                                                                            |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| CNCjs address                | The address you open CNCjs with: `192.168.1.20` (port 8000 is added), `192.168.1.20:8080`, or a full `http://…` address behind a reverse proxy. |
+| User name, password          | Only when CNCjs has user accounts.                                                                                                              |
+| Allow pause, resume and stop | Off by default (read only). On: the device pause button, the widget buttons and the scene action.                                               |
+| Language                     | Language of the feature names (set when a device is added) and of the texts created by the integration.                                         |
 
-The **Prefer the local connection** toggle drives the demo plug: it reports
-the channel it actually uses as a badge (local or cloud), with an orange dot
-when it runs degraded (local refused, cloud fallback).
+**Test the connection** lists the machines connected in CNCjs, their state and
+their job.
 
-## Actions
+The integration reads CNCjs every 2 seconds (a few kilobytes on your network)
+while it answers, every 10 seconds otherwise. CNCjs has no quota.
 
-- **Test the weather provider** — performs a live request to Open-Meteo and
-  shows the current temperature and humidity under the button.
-- **Identify a device** — pick one of your devices in the list and it will
-  signal itself (the demo light "blinks" in the logs).
+## The machine device
 
-## Scenes
+Each serial port open in CNCjs becomes a device in the Discovery tab, named
+after the port (`CNCjs ttyUSB0`). A machine switched off (port closed) keeps
+its device: it shows Disconnected. Use the `/dev/serial/by-id/…` path of the
+port in CNCjs if your machine sometimes changes from `ttyUSB0` to `ttyUSB1`:
+the device follows the port path.
 
-The integration adds its own cards to the scene editor (Gladys 5.1 or
-later), under the **Integrations** category:
+| Feature                      | Content                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------- |
+| State                        | Idle, Running, Hold, Jogging, Alarm, Door open, Homing, Check mode, Sleep, Disconnected |
+| G-code file                  | Name of the loaded file                                                                 |
+| Connected to CNCjs           | 1 while CNCjs has the port open                                                         |
+| Job progress                 | Percentage of lines acknowledged by the controller; 100 % once completed                |
+| Lines sent, Lines in the job | Lines sent by CNCjs and size of the job                                                 |
+| Elapsed time, Time left      | In minutes; time left as estimated by CNCjs                                             |
+| Machine position X, Y, Z     | In millimetres (converted when Grbl reports inches)                                     |
+| Work position X, Y, Z        | In millimetres                                                                          |
+| Pause                        | Only with remote control allowed: pauses the running job                                |
 
-- **Motion detected** (trigger) — starts the scene when a demo motion sensor
-  sees something move. Optionally pick the sensor and what moved (person,
-  animal); left empty, any detection matches. The following actions can
-  read what moved with `{{triggerEvent.data.target}}`.
-- **Identify a device** (action) — makes the chosen device signal itself.
-  It returns whether the device could signal itself, so the following
-  actions can depend on it.
+While the machine moves, the positions and the line counter are sent every 15
+seconds at most (Gladys takes 300 states a minute); they are sent at once when
+it stops.
 
-## Dashboard
+## Dashboard widget
 
-Add the **Demo status** widget to a dashboard: it shows the live
-temperature of the weather station and the power of the office plug, the
-connection the plug currently uses (orange when degraded) and the observed
-location. Its **Identify the light** button makes the demo light signal
-itself.
+**CNCjs machine** shows the job progress, the time left and the work position
+as live tiles, the state, the file, why the job is paused (program pause M0,
+tool change M6, error, door), the lines, the elapsed time and when the job
+should end. With remote control allowed, it offers the buttons that fit:
+Pause and Stop while running, Resume and Stop while paused. Resume and Stop ask
+for a confirmation. The position tiles and the buttons can be hidden in the
+widget settings.
+
+## Scene triggers
+
+| Trigger          | When                                       | Filters                                                   | Variables                                             |
+| ---------------- | ------------------------------------------ | --------------------------------------------------------- | ----------------------------------------------------- |
+| Job started      | A job starts                               | Machine                                                   | machine, file                                         |
+| Job finished     | A job ends                                 | Machine, outcome (completed, stopped, interrupted)        | machine, file, outcome, duration, duration_minutes    |
+| Job paused       | A job is paused, or held by the controller | Machine, reason (user, program, tool change, error, door) | machine, file, reason, message (G-code line or error) |
+| Machine in alarm | The controller goes into alarm             | Machine                                                   | machine, file                                         |
+
+"Interrupted" means the serial port closed during the job (machine switched
+off, cable unplugged). A short network outage between Gladys and CNCjs is not
+an event: the job is compared again when CNCjs answers.
+
+## Scene actions
+
+**Pause, resume or stop a CNC job** (remote control allowed only): pause is
+the Pause button of CNCjs (a feed hold), resume its Resume button (a cycle
+start), stop its Stop button (feed hold, then a soft reset). The action fails,
+with a message, when there is nothing to pause, resume or stop, when the
+machine is in alarm or its door is open, or when CNCjs does not show the
+result within 5 seconds.
+
+## Scene examples
+
+- Job started: switch on the dust extractor and the workshop lights. Job
+  finished: switch them off two minutes later.
+- Job paused with the reason "tool change": send a message "Change the tool
+  on {{machine}}".
+- Machine in alarm: send a message, and switch off the plug of the laser
+  air assist.
 
 ## Troubleshooting
 
-The integration logs everything it does: check the integration logs from the
-Gladys UI (or `docker logs` on the host) with `LOG_LEVEL=debug` for the full
-detail.
+- **CNCjs does not answer**: check the address in a browser from the Gladys
+  host. CNCjs listens on all addresses when started with `--host 0.0.0.0`.
+- **CNCjs refused the address of Gladys**: CNCjs only accepts private network
+  addresses unless remote access is allowed in its settings.
+- **CNCjs refused the user name or the password**: the account must be enabled
+  in CNCjs (Settings, User Accounts).
+- **No device**: open the serial port of the machine in CNCjs, then run a scan
+  in the Discovery tab.
+- **A command fails with "CNCjs did not confirm"**: look at the machine and at
+  the CNCjs console before trying again.
+- Logs: in Gladys, Integrations, CNCjs, Logs. `LOG_LEVEL=debug` shows every
+  read.
+
+## Limits
+
+- No job start, no jog, no homing, no G-code from Gladys, on purpose.
+- X, Y and Z only (no rotary A, B, C axes).
+- Pause and stop act like the CNCjs buttons, which depend on the controller:
+  Grbl and TinyG hold the motion at once (stop then resets the controller);
+  Smoothieware suspends on pause, but its stop lets the moves already sent
+  finish; Marlin only stops sending lines, the moves already sent finish,
+  spindle or laser on.
+- A stop during the very last moves of a job can be reported as completed:
+  CNCjs counts a job done once the controller acknowledged its last line.
+- Marlin reports no machine state nor machine position: its state comes from
+  the job.
+- The integration polls CNCjs: an event shorter than 2 seconds (a pause
+  immediately resumed) can be missed.
+- Tested with a simulated Grbl, not with a real machine: feedback welcome.
+
+Not affiliated with the CNCjs project.
