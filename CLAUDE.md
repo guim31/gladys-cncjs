@@ -31,16 +31,23 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK wiring only: src/app.js registers the handlers before connect()
+src/app.js                        every SDK handler -> the hub (also used by the tests)
+src/hub.js                        reads CNCjs on a timer; devices, states, status, scene events, commands
+src/devices.js                    CNCjs machine (serial port) -> Gladys device, snapshot -> states
+src/cncjs/client.js               REST: POST /api/signin, GET /api/controllers; commands over Socket.IO
+src/cncjs/socketio.js             minimal Socket.IO 2 / Engine.IO 3 client on Node's built-in WebSocket
+src/cncjs/model.js                CNCjs status -> snapshot (4 controllers), events between snapshots
+src/scenes.js                     scene action `control_job`
+src/widgets.js                    dashboard widget `machine`
+src/texts.js                      every text produced by the container, in four languages
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/store.js                      /data/cncjs-state.json (ports seen, controller type)
+tools/live-cncjs.mjs              live session against a real CNCjs (not run by npm test)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (en and fr mandatory)
+test/                             node --test, against the SDK's fake Gladys and helpers/fakeCncjs.js
+                                  (real CNCjs answers in fixtures/cncjs/); logs.test.js: info = lifecycle
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
 
@@ -78,8 +85,9 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** exists in English, French, German and Spanish: action
+  messages, manifest texts, feature names, widget contents, and
+  `docs/{en,fr,de,es}.md`, kept in sync (`test/i18n.test.js`).
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -259,3 +267,38 @@ long, et sur un « Sie »/« Ihr… » de politesse en allemand. Le store exige 
 - Docs `en`, `fr`, `de`, `es` avec les mêmes sections.
 - Chauffe, ouverture, sécurité : ne rien rendre pilotable « comme un thermostat » ou par un assistant
   vocal quand une erreur serait dangereuse (leçon d'OctoPrint).
+
+## CNCjs (appris sur cette intégration, 24/12/2026)
+
+Faits vérifiés dans le code de CNCjs (1.14.3, `src/server`) et contre un vrai CNCjs 1.14.2 (npm) pilotant le
+simulateur Grbl du dépôt CNCjs (`grbl-simulator/`, relié à un pseudo-terminal par `socat`), réponses dans
+`test/fixtures/cncjs/` :
+
+- **Authentification** : `POST /api/signin` `{ name, password }` rend un JWT signé avec le `secret` de `~/.cncrc`,
+  valable 30 jours. **Sans compte utilisateur, il en rend un à n'importe qui** : le secret de `.cncrc` n'apporte
+  donc rien (avec des comptes, un jeton signé à la main doit porter l'`id` et le `name` d'un compte). REST :
+  `Authorization: Bearer` ; jeton refusé → **403 « Forbidden Access »** (pas 401). Socket.IO : jeton dans la
+  query (`socketio-jwt`, `handshake: true`), puis filtre d'adresses IP privées (`allowRemoteAccess`).
+- **`GET /api/controllers`** liste les ports série **ouverts** (statut complet : `controller.type/state/settings`,
+  `sender`, `workflow.state`, `feeder`). Le lire ne touche à rien. Un port ne s'ouvre que par l'événement
+  Socket.IO `open` (qui **ouvre** un port fermé, et réinitialise une carte Grbl) ; `attach` (1.14.3 seulement)
+  rejoint un port ouvert. D'où la lecture REST toutes les 2 s plutôt que les poussées Socket.IO. Le port reste
+  ouvert quand le navigateur se ferme.
+- **Socket.IO 2.2 = Engine.IO 3** : `ws://…/socket.io/?EIO=3&transport=websocket&token=…`, trames `0{…}`, `40`,
+  `44` (refus), `42[...]`, ping client `2`. CNCjs émet `startup` dès la connexion : attendre cet événement avant
+  d'envoyer. `command` n'a aucun accusé : relire `/api/controllers` pour confirmer.
+- **Job** : `workflow.state` (`idle`/`running`/`paused`) fait foi. `sender.hold` est **vrai pendant un job normal**
+  (`holdReason.data: "%wait"`, vidage du planificateur) : ce n'est pas une pause. Fin normale : retour à `idle`
+  avec `sender.finishTime > 0` ; arrêt : `finishTime === 0`. Dans les deux cas `sent`/`received` reviennent à 0,
+  `total`, `name`, `elapsedTime` restent. Pause M0/M1/M6 : `holdReason.data` = `M0`/`M1`/`M6`, `msg` = la ligne ;
+  erreur Grbl pendant un job : `{ err: true, msg }`.
+- **États** : Grbl/Smoothie `status.activeState` (`Hold:0`, `Door:1` : garder le mot avant `:`), TinyG
+  `sr.machineState` numérique, Marlin rien (l'état vient du workflow). Grbl rapporte en pouces si `$13=1`.
+- **Simulateur** : un feed hold (`!`) y laisse `Run` affiché, et le `gcode:stop` forcé (hold puis Ctrl-X) y
+  provoque ALARM:3 ; un vrai Grbl passe en `Hold` et ne s'alarme pas sur un reset en Hold terminé. Un job paused
+  par CNCjs est donc affiché « En pause » quel que soit `activeState` (`Run` ou `Idle`).
+- **Choix de conception** : pilotage (pause, reprise, arrêt) derrière `allow_control`, désactivé par défaut ;
+  seul « Pause » est un bouton d'appareil (sens sûr), reprise et arrêt passent par le widget (confirmés) et la
+  scène. Jamais de démarrage, de jog ni de G-code. Positions et compteur de lignes limités à un envoi / 15 s
+  pendant le mouvement (300 états/min). Une coupure réseau n'est pas une fin de job (les événements comparent
+  deux lectures réussies) ; un port fermé pendant un job → `job_finished` `interrupted`.

@@ -28,8 +28,16 @@ Gladys before reporting a problem.
 
 ## Scope
 
-In scope: the code of this repository and the Docker image it publishes.
+In scope: the code of this repository and the Docker image it publishes. The
+integration talks to CNCjs on your local network only (HTTP and Socket.IO, on
+the address you configure). The CNCjs password lives in the Gladys
+configuration, the CNCjs access token in memory only; neither is written to
+`/data` nor to the logs. `/data/cncjs-state.json` only holds the serial port
+paths and controller types seen in CNCjs. Remote control (pause, resume, stop)
+is off by default and the integration never starts a job, opens or closes a
+serial port, or sends G-code.
 
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+CNCjs (see its [repository](https://github.com/cncjs/cncjs)), and the
+machines it drives.

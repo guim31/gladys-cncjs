@@ -1,177 +1,678 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "CNCjs",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Follow your CNC mills and lasers run by CNCjs: state, positions, job progress, alerts.",
+    "fr": "Suivez vos fraiseuses CNC et lasers pilotés par CNCjs : état, positions, progression, alertes.",
+    "de": "Verfolge deine CNC-Fräsen und Laser mit CNCjs: Status, Positionen, Fortschritt, Alarme.",
+    "es": "Siga sus fresadoras CNC y láseres con CNCjs: estado, posiciones, progreso del trabajo, alertas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-cncjs:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-cncjs/main/cover.png",
+  "categories": ["appliances"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Connect to CNCjs",
+        "fr": "Se connecter à CNCjs",
+        "de": "Mit CNCjs verbinden",
+        "es": "Conectar con CNCjs"
       },
-      "links": [
+      "description": {
+        "en": "Enter the address you open CNCjs with (port 8000 by default). A user name and a password are only needed when CNCjs has user accounts. Each serial port open in CNCjs becomes a device: open the port of your machine in CNCjs first, it stays open when you close the browser.",
+        "fr": "Saisissez l'adresse avec laquelle vous ouvrez CNCjs (port 8000 par défaut). Un nom d'utilisateur et un mot de passe ne sont utiles que si CNCjs a des comptes utilisateurs. Chaque port série ouvert dans CNCjs devient un appareil : ouvrez d'abord le port de votre machine dans CNCjs, il reste ouvert quand vous fermez le navigateur.",
+        "de": "Gib die Adresse ein, mit der du CNCjs öffnest (standardmäßig Port 8000). Benutzername und Passwort sind nur nötig, wenn CNCjs Benutzerkonten hat. Jeder in CNCjs geöffnete serielle Port wird ein Gerät: öffne zuerst den Port deiner Maschine in CNCjs, er bleibt offen, wenn du den Browser schließt.",
+        "es": "Introduzca la dirección con la que abre CNCjs (puerto 8000 por defecto). Solo se necesitan un nombre de usuario y una contraseña si CNCjs tiene cuentas de usuario. Cada puerto serie abierto en CNCjs se convierte en un dispositivo: abra primero el puerto de su máquina en CNCjs, sigue abierto cuando cierra el navegador."
+      }
+    },
+    {
+      "key": "url",
+      "type": "string",
+      "label": {
+        "en": "CNCjs address",
+        "fr": "Adresse de CNCjs",
+        "de": "CNCjs-Adresse",
+        "es": "Dirección de CNCjs"
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.20:8000",
+        "fr": "ex. 192.168.1.20:8000",
+        "de": "z. B. 192.168.1.20:8000",
+        "es": "p. ej. 192.168.1.20:8000"
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "User name (optional)",
+        "fr": "Nom d'utilisateur (facultatif)",
+        "de": "Benutzername (optional)",
+        "es": "Nombre de usuario (opcional)"
+      },
+      "description": {
+        "en": "Only if CNCjs has user accounts (Settings, User Accounts).",
+        "fr": "Seulement si CNCjs a des comptes utilisateurs (Paramètres, Comptes utilisateurs).",
+        "de": "Nur wenn CNCjs Benutzerkonten hat (Einstellungen, Benutzerkonten).",
+        "es": "Solo si CNCjs tiene cuentas de usuario (Ajustes, Cuentas de usuario)."
+      },
+      "required": false,
+      "default": ""
+    },
+    {
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password (optional)",
+        "fr": "Mot de passe (facultatif)",
+        "de": "Passwort (optional)",
+        "es": "Contraseña (opcional)"
+      },
+      "required": false
+    },
+    {
+      "key": "section_control",
+      "type": "section",
+      "label": {
+        "en": "Remote control",
+        "fr": "Pilotage à distance",
+        "de": "Fernsteuerung",
+        "es": "Control remoto"
+      },
+      "description": {
+        "en": "A CNC machine or a laser is dangerous. Off by default: Gladys only reads. On: Gladys may pause, resume and stop a job (button, widget, scenes), never start one. Only allow it if nobody can be hurt when the spindle or the laser starts again.",
+        "fr": "Une fraiseuse CNC ou un laser est dangereux. Désactivé par défaut : Gladys ne fait que lire. Activé : Gladys peut mettre en pause, reprendre et arrêter un travail (bouton, widget, scènes), jamais en démarrer un. Ne l'autorisez que si nul ne peut être blessé quand la broche ou le laser redémarre.",
+        "de": "Eine CNC-Fräse oder ein Laser ist gefährlich. Standardmäßig aus: Gladys liest nur. An: Gladys darf einen Auftrag pausieren, fortsetzen und stoppen (Taste, Widget, Szenen), nie einen starten. Erlaube es nur, wenn niemand verletzt werden kann, wenn Spindel oder Laser wieder anlaufen.",
+        "es": "Una fresadora CNC o un láser es peligroso. Desactivado por defecto: Gladys solo lee. Activado: Gladys puede pausar, reanudar y detener un trabajo (botón, widget, escenas), nunca iniciarlo. Permítalo solo si nadie puede resultar herido cuando el husillo o el láser vuelvan a arrancar."
+      }
+    },
+    {
+      "key": "allow_control",
+      "type": "boolean",
+      "label": {
+        "en": "Allow pause, resume and stop",
+        "fr": "Autoriser pause, reprise et arrêt",
+        "de": "Pause, Fortsetzen und Stopp erlauben",
+        "es": "Permitir pausa, reanudación y parada"
+      },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "section_options",
+      "type": "section",
+      "label": {
+        "en": "Options",
+        "fr": "Options",
+        "de": "Optionen",
+        "es": "Opciones"
+      },
+      "description": {
+        "en": "Language of the names and texts the integration creates (feature names are set when a device is added).",
+        "fr": "Langue des noms et textes créés par l'intégration (les noms des fonctionnalités sont fixés à l'ajout de l'appareil).",
+        "de": "Sprache der Namen und Texte, die die Integration erzeugt (Funktionsnamen werden beim Hinzufügen des Geräts festgelegt).",
+        "es": "Idioma de los nombres y textos que crea la integración (los nombres de las funciones se fijan al añadir el dispositivo)."
+      }
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language",
+        "fr": "Langue",
+        "de": "Sprache",
+        "es": "Idioma"
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
         }
       ]
-    },
-    {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
-      },
-      "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "description": {
+        "en": "State of each machine connected in CNCjs.",
+        "fr": "État de chaque machine connectée dans CNCjs.",
+        "de": "Status jeder in CNCjs verbundenen Maschine.",
+        "es": "Estado de cada máquina conectada en CNCjs."
+      },
+      "timeout_seconds": 15
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "job_started",
+      "label": {
+        "en": "Job started",
+        "fr": "Travail démarré",
+        "de": "Auftrag gestartet",
+        "es": "Trabajo iniciado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A G-code job started on the machine: switch on the dust extractor or the lights.",
+        "fr": "Un travail G-code a démarré sur la machine : allumez l'aspiration ou l'éclairage.",
+        "de": "Ein G-Code-Auftrag wurde auf der Maschine gestartet: schalte die Absaugung oder das Licht ein.",
+        "es": "Se ha iniciado un trabajo G-code en la máquina: encienda la aspiración o la iluminación."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Machine",
+            "fr": "Machine",
+            "de": "Maschine",
+            "es": "Máquina"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "machine",
+          "type": "string",
+          "label": {
+            "en": "Machine name",
+            "fr": "Nom de la machine",
+            "de": "Maschinenname",
+            "es": "Nombre de la máquina"
+          }
         },
         {
-          "key": "target",
+          "key": "file",
+          "type": "string",
+          "label": {
+            "en": "G-code file",
+            "fr": "Fichier G-code",
+            "de": "G-Code-Datei",
+            "es": "Archivo G-code"
+          }
+        }
+      ]
+    },
+    {
+      "key": "job_finished",
+      "label": {
+        "en": "Job finished",
+        "fr": "Travail terminé",
+        "de": "Auftrag beendet",
+        "es": "Trabajo terminado"
+      },
+      "description": {
+        "en": "A job ended: completed, stopped from CNCjs or Gladys, or interrupted by the machine disconnecting.",
+        "fr": "Un travail s'est terminé : achevé, arrêté depuis CNCjs ou Gladys, ou interrompu par la déconnexion de la machine.",
+        "de": "Ein Auftrag endete: abgeschlossen, über CNCjs oder Gladys gestoppt oder durch Trennen der Maschine unterbrochen.",
+        "es": "Un trabajo ha terminado: completado, detenido desde CNCjs o Gladys, o interrumpido por la desconexión de la máquina."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Machine",
+            "fr": "Machine",
+            "de": "Maschine",
+            "es": "Máquina"
+          }
+        },
+        {
+          "key": "outcome",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Outcome",
+            "fr": "Issue",
+            "de": "Ergebnis",
+            "es": "Resultado"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "completed",
+              "label": {
+                "en": "Completed",
+                "fr": "Achevé",
+                "de": "Abgeschlossen",
+                "es": "Completado"
+              }
+            },
+            {
+              "value": "stopped",
+              "label": {
+                "en": "Stopped",
+                "fr": "Arrêté",
+                "de": "Gestoppt",
+                "es": "Detenido"
+              }
+            },
+            {
+              "value": "interrupted",
+              "label": {
+                "en": "Interrupted (disconnected)",
+                "fr": "Interrompu (déconnexion)",
+                "de": "Unterbrochen (getrennt)",
+                "es": "Interrumpido (desconexión)"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "machine",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Machine name",
+            "fr": "Nom de la machine",
+            "de": "Maschinenname",
+            "es": "Nombre de la máquina"
+          }
+        },
+        {
+          "key": "file",
+          "type": "string",
+          "label": {
+            "en": "G-code file",
+            "fr": "Fichier G-code",
+            "de": "G-Code-Datei",
+            "es": "Archivo G-code"
+          }
+        },
+        {
+          "key": "outcome",
+          "type": "string",
+          "label": {
+            "en": "Outcome (completed, stopped or interrupted)",
+            "fr": "Issue (completed, stopped ou interrupted)",
+            "de": "Ergebnis (completed, stopped oder interrupted)",
+            "es": "Resultado (completed, stopped o interrupted)"
+          }
+        },
+        {
+          "key": "duration",
+          "type": "string",
+          "label": {
+            "en": "Job time",
+            "fr": "Durée du travail",
+            "de": "Auftragsdauer",
+            "es": "Duración del trabajo"
+          }
+        },
+        {
+          "key": "duration_minutes",
+          "type": "number",
+          "label": {
+            "en": "Job time (minutes)",
+            "fr": "Durée du travail (minutes)",
+            "de": "Auftragsdauer (Minuten)",
+            "es": "Duración del trabajo (minutos)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "job_paused",
+      "label": {
+        "en": "Job paused",
+        "fr": "Travail en pause",
+        "de": "Auftrag pausiert",
+        "es": "Trabajo en pausa"
+      },
+      "description": {
+        "en": "A job was paused: by a user, by the program (M0, M1), for a tool change (M6), on a controller error or an open door.",
+        "fr": "Un travail a été mis en pause : par un utilisateur, par le programme (M0, M1), pour un changement d'outil (M6), sur une erreur du contrôleur ou une porte ouverte.",
+        "de": "Ein Auftrag wurde pausiert: von Hand, vom Programm (M0, M1), für einen Werkzeugwechsel (M6), bei einem Steuerungsfehler oder offener Tür.",
+        "es": "Se ha pausado un trabajo: por un usuario, por el programa (M0, M1), para un cambio de herramienta (M6), por un error del controlador o una puerta abierta."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Machine",
+            "fr": "Machine",
+            "de": "Maschine",
+            "es": "Máquina"
+          }
+        },
+        {
+          "key": "reason",
+          "type": "multi_select",
+          "label": {
+            "en": "Reason",
+            "fr": "Raison",
+            "de": "Grund",
+            "es": "Motivo"
+          },
+          "options": [
+            {
+              "value": "user",
+              "label": {
+                "en": "Paused by a user",
+                "fr": "Pause demandée",
+                "de": "Von Hand pausiert",
+                "es": "Pausa solicitada"
+              }
+            },
+            {
+              "value": "program",
+              "label": {
+                "en": "Program pause (M0/M1)",
+                "fr": "Pause du programme (M0/M1)",
+                "de": "Programmpause (M0/M1)",
+                "es": "Pausa del programa (M0/M1)"
+              }
+            },
+            {
+              "value": "tool_change",
+              "label": {
+                "en": "Tool change (M6)",
+                "fr": "Changement d'outil (M6)",
+                "de": "Werkzeugwechsel (M6)",
+                "es": "Cambio de herramienta (M6)"
+              }
+            },
+            {
+              "value": "error",
+              "label": {
+                "en": "Controller error",
+                "fr": "Erreur du contrôleur",
+                "de": "Fehler der Steuerung",
+                "es": "Error del controlador"
+              }
+            },
+            {
+              "value": "door",
+              "label": {
+                "en": "Safety door open",
+                "fr": "Porte de sécurité ouverte",
+                "de": "Schutztür offen",
+                "es": "Puerta de seguridad abierta"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "machine",
+          "type": "string",
+          "label": {
+            "en": "Machine name",
+            "fr": "Nom de la machine",
+            "de": "Maschinenname",
+            "es": "Nombre de la máquina"
+          }
+        },
+        {
+          "key": "file",
+          "type": "string",
+          "label": {
+            "en": "G-code file",
+            "fr": "Fichier G-code",
+            "de": "G-Code-Datei",
+            "es": "Archivo G-code"
+          }
+        },
+        {
+          "key": "reason",
+          "type": "string",
+          "label": {
+            "en": "Reason (user, program, tool_change, error, door)",
+            "fr": "Raison (user, program, tool_change, error, door)",
+            "de": "Grund (user, program, tool_change, error, door)",
+            "es": "Motivo (user, program, tool_change, error, door)"
+          }
+        },
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "G-code line or error",
+            "fr": "Ligne G-code ou erreur",
+            "de": "G-Code-Zeile oder Fehler",
+            "es": "Línea G-code o error"
+          }
+        }
+      ]
+    },
+    {
+      "key": "machine_alarm",
+      "label": {
+        "en": "Machine in alarm",
+        "fr": "Machine en alarme",
+        "de": "Maschine im Alarm",
+        "es": "Máquina en alarma"
+      },
+      "description": {
+        "en": "The controller went into alarm: limit switch hit, reset during a move, probe failure, homing failure.",
+        "fr": "Le contrôleur est passé en alarme : fin de course touchée, reset pendant un mouvement, échec de palpage ou de prise d'origine.",
+        "de": "Die Steuerung ist in den Alarm gegangen: Endschalter ausgelöst, Reset während einer Bewegung, Fehler beim Antasten oder bei der Referenzfahrt.",
+        "es": "El controlador ha pasado a alarma: final de carrera activado, reinicio durante un movimiento, fallo de palpado o de búsqueda de origen."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Machine",
+            "fr": "Machine",
+            "de": "Maschine",
+            "es": "Máquina"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "machine",
+          "type": "string",
+          "label": {
+            "en": "Machine name",
+            "fr": "Nom de la machine",
+            "de": "Maschinenname",
+            "es": "Nombre de la máquina"
+          }
+        },
+        {
+          "key": "file",
+          "type": "string",
+          "label": {
+            "en": "File of the running job",
+            "fr": "Fichier du travail en cours",
+            "de": "Datei des laufenden Auftrags",
+            "es": "Archivo del trabajo en curso"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "control_job",
+      "label": {
+        "en": "Pause, resume or stop a CNC job",
+        "fr": "Mettre en pause, reprendre ou arrêter un travail CNC",
+        "de": "CNC-Auftrag pausieren, fortsetzen oder stoppen",
+        "es": "Pausar, reanudar o detener un trabajo CNC"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Needs remote control allowed in the settings. Fails when there is nothing to pause, resume or stop. Never starts a job.",
+        "fr": "Demande le pilotage à distance autorisé dans les réglages. Échoue s'il n'y a rien à mettre en pause, reprendre ou arrêter. Ne démarre jamais de travail.",
+        "de": "Erfordert die erlaubte Fernsteuerung in den Einstellungen. Schlägt fehl, wenn nichts zu pausieren, fortzusetzen oder zu stoppen ist. Startet nie einen Auftrag.",
+        "es": "Requiere el control remoto permitido en los ajustes. Falla si no hay nada que pausar, reanudar o detener. Nunca inicia un trabajo."
+      },
+      "timeout_seconds": 20,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Machine",
+            "fr": "Machine",
+            "de": "Maschine",
+            "es": "Máquina"
+          },
           "required": true
-        }
-      ],
-      "outputs": [
+        },
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "command",
+          "type": "select",
+          "label": {
+            "en": "Command",
+            "fr": "Commande",
+            "de": "Befehl",
+            "es": "Comando"
+          },
+          "required": true,
+          "default": "pause",
+          "options": [
+            {
+              "value": "pause",
+              "label": {
+                "en": "Pause",
+                "fr": "Mettre en pause",
+                "de": "Pausieren",
+                "es": "Pausar"
+              }
+            },
+            {
+              "value": "resume",
+              "label": {
+                "en": "Resume",
+                "fr": "Reprendre",
+                "de": "Fortsetzen",
+                "es": "Reanudar"
+              }
+            },
+            {
+              "value": "stop",
+              "label": {
+                "en": "Stop",
+                "fr": "Arrêter",
+                "de": "Stoppen",
+                "es": "Detener"
+              }
+            }
+          ]
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "machine",
+      "label": {
+        "en": "CNCjs machine",
+        "fr": "Machine CNCjs",
+        "de": "CNCjs-Maschine",
+        "es": "Máquina CNCjs"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Job progress, time left, work position, and pause, resume or stop buttons.",
+        "fr": "Progression, temps restant, position de travail, et boutons pause, reprise ou arrêt.",
+        "de": "Fortschritt, Restzeit, Werkstückposition und Tasten für Pause, Fortsetzen, Stopp.",
+        "es": "Progreso, tiempo restante, posición de trabajo y botones de pausa, reanudar o parar."
+      },
+      "icon": "tool",
+      "action_timeout_seconds": 20,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Machine",
+            "fr": "Machine",
+            "de": "Maschine",
+            "es": "Máquina"
+          },
+          "required": true
+        },
+        {
+          "key": "show_positions",
+          "type": "boolean",
+          "label": {
+            "en": "Show the work position",
+            "fr": "Afficher la position de travail",
+            "de": "Werkstückposition anzeigen",
+            "es": "Mostrar la posición de trabajo"
+          },
+          "required": false,
+          "default": true
+        },
+        {
+          "key": "show_buttons",
+          "type": "boolean",
+          "label": {
+            "en": "Show the buttons",
+            "fr": "Afficher les boutons",
+            "de": "Tasten anzeigen",
+            "es": "Mostrar los botones"
+          },
+          "description": {
+            "en": "Only when remote control is allowed.",
+            "fr": "Seulement si le pilotage à distance est autorisé.",
+            "de": "Nur wenn die Fernsteuerung erlaubt ist.",
+            "es": "Solo si el control remoto está permitido."
+          },
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ]
 }
