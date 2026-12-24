@@ -18,7 +18,7 @@ testée contre un vrai CNCjs 1.14.2 pilotant un Grbl 1.1 simulé.
 
 ## Prérequis
 
-- Un CNCjs récent (testé avec la 1.14.2 ; l'API utilisée existe depuis 2019), joignable depuis Gladys sur votre réseau (port
+- Un CNCjs récent (testé avec la 1.14.2), joignable depuis Gladys sur votre réseau (port
   8000 par défaut).
 - Le port série de votre machine **ouvert dans CNCjs** (widget Connexion,
   puis Ouvrir). Il reste ouvert quand vous fermez le navigateur. L'intégration

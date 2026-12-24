@@ -89,6 +89,8 @@ export class Hub {
     this.widgetRefreshAt = 0;
     this.widgetTimer = null;
     this.stopped = false;
+    this.statusFailing = false;
+    this.readFailing = null;
   }
 
   get language() {
@@ -189,7 +191,15 @@ export class Hub {
         ok = await this.read();
       } catch (err) {
         // An unexpected answer must not stop the loop (nor the container).
-        logger.warn(`Reading CNCjs failed: ${err.message}`);
+        if (this.readFailing === err.message) {
+          logger.debug(`Reading CNCjs failed: ${err.message}`);
+        } else {
+          logger.warn(`Reading CNCjs failed: ${err.message}`);
+        }
+        this.readFailing = err.message;
+      }
+      if (ok) {
+        this.readFailing = null;
       }
       if (generation === this.generation) {
         this.#schedule(ok ? this.timings.interval : this.timings.retry);
@@ -514,8 +524,19 @@ export class Hub {
     try {
       await this.gladys.setConnectionStatus(connected, connected ? undefined : statusMessage(code));
     } catch (err) {
-      logger.warn(`Cannot set the connection status: ${err.message}`);
-      this.lastStatus = ''; // tried again at the next read
+      // Tried again at the next read; logged once per outage.
+      this.lastStatus = '';
+      if (this.statusFailing) {
+        logger.debug(`Cannot set the connection status: ${err.message}`);
+      } else {
+        logger.warn(`Cannot set the connection status: ${err.message}`);
+      }
+      this.statusFailing = true;
+      return;
+    }
+    if (this.statusFailing) {
+      this.statusFailing = false;
+      logger.info('Connection status set again');
     }
   }
 

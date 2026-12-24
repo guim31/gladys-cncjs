@@ -18,7 +18,7 @@ echtes CNCjs 1.14.2, das ein simuliertes Grbl 1.1 steuert.
 
 ## Voraussetzungen
 
-- Ein aktuelles CNCjs (getestet mit 1.14.2; die genutzte API gibt es seit 2019), von Gladys aus in deinem Netzwerk erreichbar
+- Ein aktuelles CNCjs (getestet mit 1.14.2), von Gladys aus in deinem Netzwerk erreichbar
   (standardmäßig Port 8000).
 - Der serielle Port deiner Maschine **in CNCjs geöffnet** (Widget
   Verbindung, dann Öffnen). Er bleibt offen, wenn du den Browser schließt. Die
