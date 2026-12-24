@@ -72,7 +72,10 @@ test('refusals: alarm, open door, nothing paused, unknown machine, closed port',
   world.server.set('idle');
   ack = await run(world, 'resume');
   assert.equal(ack.error.en, 'Nothing is paused: nothing to resume.');
-  world.server.status().controller.state.status.activeState = 'Door:0';
+  Object.assign(world.server.status().controller.state.status, {
+    activeState: 'Door',
+    subState: 1,
+  });
   ack = await run(world, 'resume');
   assert.equal(ack.error.en, 'The safety door is open: close it before resuming.');
   ack = await world.fake.sceneAction('control_job', {

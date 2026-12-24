@@ -16,7 +16,7 @@
 import { emitOnce } from './socketio.js';
 
 export class CncjsError extends Error {
-  /** @param {'unreachable'|'unauthorized'|'bad_answer'|'timeout'} code */
+  /** @param {'unreachable'|'unauthorized'|'forbidden'|'bad_answer'|'timeout'} code */
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -60,7 +60,13 @@ export class CncjsClient {
       body: JSON.stringify({ name: this.username, password: this.password }),
     });
     if (response.status === 401) {
+      await response.body?.cancel();
       throw new CncjsError('unauthorized', 'CNCjs refused the user name or the password');
+    }
+    if (response.status === 403) {
+      // The only 403 of sign-in: the IP address filter of CNCjs.
+      await response.body?.cancel();
+      throw new CncjsError('forbidden', 'CNCjs refused the address of Gladys (remote access)');
     }
     const body = await response.json().catch(() => null);
     if (!response.ok || typeof body?.token !== 'string' || body.token === '') {
@@ -80,10 +86,12 @@ export class CncjsClient {
       });
       if (response.status === 401 || response.status === 403) {
         // Expired, or signed with a secret CNCjs no longer has: sign in again.
+        await response.body?.cancel();
         this.token = null;
         continue;
       }
       if (!response.ok) {
+        await response.body?.cancel();
         throw new CncjsError('bad_answer', `CNCjs ${path} answered HTTP ${response.status}`);
       }
       try {

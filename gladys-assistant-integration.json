@@ -188,7 +188,7 @@
         "de": "Status jeder in CNCjs verbundenen Maschine.",
         "es": "Estado de cada máquina conectada en CNCjs."
       },
-      "timeout_seconds": 15
+      "timeout_seconds": 30
     }
   ],
   "scene_triggers": [

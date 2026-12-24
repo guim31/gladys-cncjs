@@ -34,7 +34,7 @@ against a real machine.
 ## Requirements
 
 - Gladys Assistant 5.1.0 or later.
-- CNCjs 1.9 or later, reachable from Gladys (port 8000 by default), with the
+- A recent CNCjs (tested with 1.14.2), reachable from Gladys (port 8000 by default), with the
   serial port of the machine open (the integration never opens nor closes a
   port).
 
@@ -66,6 +66,8 @@ reads CNCjs again until the result shows, or reports a failure.
 - No job start, jog, homing nor G-code, on purpose.
 - X, Y and Z only; Marlin gives no machine state nor machine position.
 - Polling: an event shorter than 2 seconds can be missed.
+- Pause and stop are the CNCjs buttons: on Marlin they only stop sending
+  lines, and the Smoothieware stop lets the moves already sent finish.
 - On the Grbl simulator, a feed hold keeps reporting `Run`: the state shown
   comes from the CNCjs workflow then (Hold). A real Grbl reports `Hold`.
 

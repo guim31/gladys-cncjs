@@ -18,7 +18,7 @@ testée contre un vrai CNCjs 1.14.2 pilotant un Grbl 1.1 simulé.
 
 ## Prérequis
 
-- CNCjs 1.9 ou plus récent, joignable depuis Gladys sur votre réseau (port
+- Un CNCjs récent (testé avec la 1.14.2 ; l'API utilisée existe depuis 2019), joignable depuis Gladys sur votre réseau (port
   8000 par défaut).
 - Le port série de votre machine **ouvert dans CNCjs** (widget Connexion,
   puis Ouvrir). Il reste ouvert quand vous fermez le navigateur. L'intégration
@@ -116,6 +116,8 @@ secondes.
 - **CNCjs ne répond pas** : vérifiez l'adresse dans un navigateur depuis la
   machine de Gladys. CNCjs écoute sur toutes les adresses quand il est lancé
   avec `--host 0.0.0.0`.
+- **CNCjs a refusé l'adresse de Gladys** : CNCjs n'accepte que les adresses
+  de réseau privé, sauf si l'accès distant est autorisé dans ses réglages.
 - **CNCjs a refusé le nom d'utilisateur ou le mot de passe** : le compte doit
   être activé dans CNCjs (Paramètres, Comptes utilisateurs).
 - **Aucun appareil** : ouvrez le port série de la machine dans CNCjs, puis
@@ -130,6 +132,15 @@ secondes.
 - Ni démarrage de travail, ni déplacement manuel, ni prise d'origine, ni
   G-code depuis Gladys, volontairement.
 - X, Y et Z seulement (pas d'axes rotatifs A, B, C).
+- La pause et l'arrêt agissent comme les boutons de CNCjs, qui dépendent du
+  contrôleur : Grbl et TinyG retiennent le mouvement aussitôt (l'arrêt
+  réinitialise ensuite le contrôleur) ; Smoothieware se suspend à la pause,
+  mais son arrêt laisse finir les mouvements déjà envoyés ; Marlin arrête
+  seulement d'envoyer des lignes, les mouvements déjà envoyés se terminent,
+  broche ou laser allumé.
+- Un arrêt pendant les tout derniers mouvements d'un travail peut être compté
+  comme achevé : CNCjs tient un travail pour fini dès que le contrôleur a
+  acquitté sa dernière ligne.
 - Marlin ne donne ni état ni position machine : son état vient du travail.
 - L'intégration interroge CNCjs : un événement de moins de 2 secondes (une
   pause aussitôt reprise) peut passer inaperçu.

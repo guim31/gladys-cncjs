@@ -18,7 +18,7 @@ echtes CNCjs 1.14.2, das ein simuliertes Grbl 1.1 steuert.
 
 ## Voraussetzungen
 
-- CNCjs 1.9 oder neuer, von Gladys aus in deinem Netzwerk erreichbar
+- Ein aktuelles CNCjs (getestet mit 1.14.2; die genutzte API gibt es seit 2019), von Gladys aus in deinem Netzwerk erreichbar
   (standardmäßig Port 8000).
 - Der serielle Port deiner Maschine **in CNCjs geöffnet** (Widget
   Verbindung, dann Öffnen). Er bleibt offen, wenn du den Browser schließt. Die
@@ -116,6 +116,8 @@ nicht innerhalb von 5 Sekunden zeigt.
 - **CNCjs antwortet nicht**: Prüfe die Adresse in einem Browser vom
   Gladys-Rechner aus. CNCjs lauscht auf allen Adressen, wenn es mit
   `--host 0.0.0.0` gestartet wird.
+- **CNCjs hat die Adresse von Gladys abgelehnt**: CNCjs nimmt nur private
+  Netzwerkadressen an, außer der Fernzugriff ist in seinen Einstellungen erlaubt.
 - **CNCjs hat den Benutzernamen oder das Passwort abgelehnt**: Das Konto muss
   in CNCjs aktiviert sein (Einstellungen, Benutzerkonten).
 - **Kein Gerät**: Öffne den seriellen Port der Maschine in CNCjs und starte
@@ -130,6 +132,15 @@ nicht innerhalb von 5 Sekunden zeigt.
 - Kein Auftragsstart, kein manuelles Verfahren, keine Referenzfahrt, kein
   G-Code aus Gladys, mit Absicht.
 - Nur X, Y und Z (keine Drehachsen A, B, C).
+- Pause und Stopp wirken wie die Tasten von CNCjs, die von der Steuerung
+  abhängen: Grbl und TinyG halten die Bewegung sofort an (Stopp setzt danach
+  die Steuerung zurück); Smoothieware hält bei Pause an, lässt beim Stopp aber
+  die schon gesendeten Bewegungen zu Ende laufen; Marlin hört nur auf, Zeilen
+  zu senden, die schon gesendeten Bewegungen laufen weiter, Spindel oder
+  Laser an.
+- Ein Stopp während der allerletzten Bewegungen eines Auftrags kann als
+  abgeschlossen gemeldet werden: CNCjs hält einen Auftrag für fertig, sobald
+  die Steuerung seine letzte Zeile bestätigt hat.
 - Marlin meldet weder Maschinenstatus noch Maschinenposition: Sein Status
   kommt vom Auftrag.
 - Die Integration fragt CNCjs ab: Ein Ereignis unter 2 Sekunden (eine sofort

@@ -17,7 +17,7 @@ contra un CNCjs 1.14.2 real que controla un Grbl 1.1 simulado.
 
 ## Requisitos previos
 
-- CNCjs 1.9 o posterior, accesible desde Gladys en su red (puerto 8000 por
+- Un CNCjs reciente (probado con la 1.14.2; la API que usa existe desde 2019), accesible desde Gladys en su red (puerto 8000 por
   defecto).
 - El puerto serie de su máquina **abierto en CNCjs** (widget Conexión, luego
   Abrir). Sigue abierto cuando cierra el navegador. La integración solo lee
@@ -112,6 +112,9 @@ o su puerta abierta, o cuando CNCjs no muestra el resultado en 5 segundos.
 - **CNCjs no responde**: compruebe la dirección en un navegador desde el
   equipo de Gladys. CNCjs escucha en todas las direcciones cuando se inicia
   con `--host 0.0.0.0`.
+- **CNCjs ha rechazado la dirección de Gladys**: CNCjs solo acepta
+  direcciones de red privada, salvo si el acceso remoto está permitido en sus
+  ajustes.
 - **CNCjs ha rechazado el nombre de usuario o la contraseña**: la cuenta debe
   estar activada en CNCjs (Ajustes, Cuentas de usuario).
 - **Ningún dispositivo**: abra el puerto serie de la máquina en CNCjs y luego
@@ -126,6 +129,15 @@ o su puerta abierta, o cuando CNCjs no muestra el resultado en 5 segundos.
 - Ni inicio de trabajo, ni desplazamiento manual, ni búsqueda de origen, ni
   G-code desde Gladys, a propósito.
 - Solo X, Y y Z (sin ejes rotativos A, B, C).
+- La pausa y la parada actúan como los botones de CNCjs, que dependen del
+  controlador: Grbl y TinyG detienen el movimiento enseguida (la parada luego
+  reinicia el controlador); Smoothieware se suspende en la pausa, pero su
+  parada deja terminar los movimientos ya enviados; Marlin solo deja de enviar
+  líneas, los movimientos ya enviados terminan, con el husillo o el láser
+  encendido.
+- Una parada durante los últimos movimientos de un trabajo puede contarse como
+  completada: CNCjs da un trabajo por terminado en cuanto el controlador ha
+  confirmado su última línea.
 - Marlin no informa ni del estado ni de la posición de máquina: su estado
   viene del trabajo.
 - La integración consulta CNCjs: un evento de menos de 2 segundos (una pausa

@@ -153,6 +153,8 @@ export const FAILURES = {
     invalid_url: 'The address of CNCjs is not valid: e.g. 192.168.1.20 or 192.168.1.20:8000.',
     unreachable: 'CNCjs does not answer: check its address and that it is running.',
     unauthorized: 'CNCjs refused the user name or the password.',
+    forbidden:
+      'CNCjs refused the address of Gladys: in CNCjs, allow remote access or add Gladys to its allowed addresses.',
     bad_answer: 'CNCjs gave an unexpected answer: check that the address is the one of CNCjs.',
     control_disabled:
       'Remote control is off: turn on "Allow pause, resume and stop" in the CNCjs integration settings.',
@@ -172,6 +174,8 @@ export const FAILURES = {
     invalid_url: "L'adresse de CNCjs n'est pas valide : par ex. 192.168.1.20 ou 192.168.1.20:8000.",
     unreachable: "CNCjs ne répond pas : vérifiez son adresse et qu'il est démarré.",
     unauthorized: "CNCjs a refusé le nom d'utilisateur ou le mot de passe.",
+    forbidden:
+      "CNCjs a refusé l'adresse de Gladys : dans CNCjs, autorisez l'accès distant ou ajoutez Gladys aux adresses permises.",
     bad_answer:
       "CNCjs a fait une réponse inattendue : vérifiez que l'adresse est bien celle de CNCjs.",
     control_disabled:
@@ -194,6 +198,8 @@ export const FAILURES = {
     invalid_url: 'Die Adresse von CNCjs ist ungültig: z. B. 192.168.1.20 oder 192.168.1.20:8000.',
     unreachable: 'CNCjs antwortet nicht: prüfe die Adresse und ob es läuft.',
     unauthorized: 'CNCjs hat den Benutzernamen oder das Passwort abgelehnt.',
+    forbidden:
+      'CNCjs hat die Adresse von Gladys abgelehnt: erlaube in CNCjs den Fernzugriff oder füge Gladys den erlaubten Adressen hinzu.',
     bad_answer: 'CNCjs hat unerwartet geantwortet: prüfe, ob die Adresse die von CNCjs ist.',
     control_disabled:
       'Die Fernsteuerung ist aus: aktiviere „Pause, Fortsetzen und Stopp erlauben“ in den Einstellungen der CNCjs-Integration.',
@@ -215,6 +221,8 @@ export const FAILURES = {
     invalid_url: 'La dirección de CNCjs no es válida: p. ej. 192.168.1.20 o 192.168.1.20:8000.',
     unreachable: 'CNCjs no responde: compruebe su dirección y que está en marcha.',
     unauthorized: 'CNCjs ha rechazado el nombre de usuario o la contraseña.',
+    forbidden:
+      'CNCjs ha rechazado la dirección de Gladys: en CNCjs, permita el acceso remoto o añada Gladys a las direcciones permitidas.',
     bad_answer:
       'CNCjs ha dado una respuesta inesperada: compruebe que la dirección es la de CNCjs.',
     control_disabled:
@@ -267,6 +275,7 @@ export const STATUS_TEXT = {
     invalid_url: 'The address of CNCjs is not valid.',
     unreachable: 'CNCjs does not answer.',
     unauthorized: 'CNCjs refused the user name or the password.',
+    forbidden: 'CNCjs refused the address of Gladys (remote access).',
     bad_answer: 'The address does not answer like CNCjs.',
   },
   fr: {
@@ -274,6 +283,7 @@ export const STATUS_TEXT = {
     invalid_url: "L'adresse de CNCjs n'est pas valide.",
     unreachable: 'CNCjs ne répond pas.',
     unauthorized: "CNCjs a refusé le nom d'utilisateur ou le mot de passe.",
+    forbidden: "CNCjs a refusé l'adresse de Gladys (accès distant).",
     bad_answer: "L'adresse ne répond pas comme CNCjs.",
   },
   de: {
@@ -281,6 +291,7 @@ export const STATUS_TEXT = {
     invalid_url: 'Die Adresse von CNCjs ist ungültig.',
     unreachable: 'CNCjs antwortet nicht.',
     unauthorized: 'CNCjs hat den Benutzernamen oder das Passwort abgelehnt.',
+    forbidden: 'CNCjs hat die Adresse von Gladys abgelehnt (Fernzugriff).',
     bad_answer: 'Die Adresse antwortet nicht wie CNCjs.',
   },
   es: {
@@ -288,6 +299,7 @@ export const STATUS_TEXT = {
     invalid_url: 'La dirección de CNCjs no es válida.',
     unreachable: 'CNCjs no responde.',
     unauthorized: 'CNCjs ha rechazado el nombre de usuario o la contraseña.',
+    forbidden: 'CNCjs ha rechazado la dirección de Gladys (acceso remoto).',
     bad_answer: 'La dirección no responde como CNCjs.',
   },
 };

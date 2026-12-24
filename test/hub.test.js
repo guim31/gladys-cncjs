@@ -277,3 +277,44 @@ test('a reconnection of Gladys republishes everything', async (t) => {
   assert.ok(fake.states.length > before, 'the states again');
   assert.deepEqual(fake.connectionStatus, { connected: true });
 });
+
+test('the address removed: the machines show CNCjs unreachable, no stale Running', async (t) => {
+  const cncjs = createCncjs();
+  cncjs.server.set('running');
+  const world = await createWorld({ cncjs, config: { url: HOST, allow_control: true } });
+  t.after(() => world.app.stop());
+  await world.fake.configUpdated({ url: '', allow_control: true });
+  await settle(60);
+  assert.equal(world.fake.lastState(featureId('state')), 'CNCjs injoignable');
+  assert.equal(world.fake.lastState(featureId('connected')), 0);
+  assert.equal(world.fake.connectionStatus.message.en, 'Enter the address of CNCjs.');
+});
+
+test('CNCjs refusing the address of Gladys (403 on sign-in): said as such', async (t) => {
+  const cncjs = createCncjs();
+  const fetch = cncjs.fetch;
+  cncjs.fetch = async (url, init) =>
+    new URL(url).pathname === '/api/signin'
+      ? new Response('Forbidden Access', { status: 403 })
+      : fetch(url, init);
+  const world = await createWorld({ cncjs });
+  t.after(() => world.app.stop());
+  assert.equal(
+    world.fake.connectionStatus.message.en,
+    'CNCjs refused the address of Gladys (remote access).',
+  );
+});
+
+test('an outage nudges the widget once, not at every retry', async (t) => {
+  let clock = 1_000_000;
+  const world = await createWorld({ now: () => clock });
+  t.after(() => world.app.stop());
+  clock += 60_000;
+  const before = world.fake.widgetRefreshes.length;
+  world.server.down = true;
+  for (let i = 0; i < 5; i += 1) {
+    await settle(50);
+    clock += 60_000;
+  }
+  assert.equal(world.fake.widgetRefreshes.length, before + 1);
+});

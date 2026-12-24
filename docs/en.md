@@ -17,7 +17,7 @@ CNCjs 1.14.2 driving a simulated Grbl 1.1.
 
 ## Prerequisites
 
-- CNCjs 1.9 or later, reachable from Gladys on your network (port 8000 by
+- A recent CNCjs (tested with 1.14.2; the API it uses exists since 2019), reachable from Gladys on your network (port 8000 by
   default).
 - The serial port of your machine **open in CNCjs** (Connection widget, then
   Open). It stays open when you close the browser. The integration only reads
@@ -109,6 +109,8 @@ result within 5 seconds.
 
 - **CNCjs does not answer**: check the address in a browser from the Gladys
   host. CNCjs listens on all addresses when started with `--host 0.0.0.0`.
+- **CNCjs refused the address of Gladys**: CNCjs only accepts private network
+  addresses unless remote access is allowed in its settings.
 - **CNCjs refused the user name or the password**: the account must be enabled
   in CNCjs (Settings, User Accounts).
 - **No device**: open the serial port of the machine in CNCjs, then run a scan
@@ -122,6 +124,13 @@ result within 5 seconds.
 
 - No job start, no jog, no homing, no G-code from Gladys, on purpose.
 - X, Y and Z only (no rotary A, B, C axes).
+- Pause and stop act like the CNCjs buttons, which depend on the controller:
+  Grbl and TinyG hold the motion at once (stop then resets the controller);
+  Smoothieware suspends on pause, but its stop lets the moves already sent
+  finish; Marlin only stops sending lines, the moves already sent finish,
+  spindle or laser on.
+- A stop during the very last moves of a job can be reported as completed:
+  CNCjs counts a job done once the controller acknowledged its last line.
 - Marlin reports no machine state nor machine position: its state comes from
   the job.
 - The integration polls CNCjs: an event shorter than 2 seconds (a pause

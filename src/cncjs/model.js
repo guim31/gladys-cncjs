@@ -101,20 +101,37 @@ function position(raw, factor) {
   return result;
 }
 
-/** `Hold:0` -> `hold`; unknown words -> null. */
-function grblState(activeState) {
+/**
+ * `Hold` -> `hold`; unknown words -> null. CNCjs splits Grbl's `Door:1` into
+ * `activeState: 'Door'` and `subState: 1`. Grbl 1.1: Door:0 is "door closed,
+ * ready to resume" (a hold), Door:3 "closed and resuming" (running); 1 and 2
+ * mean the door is open. Grbl 0.9 has no substate (CNCjs reports 0): its Door
+ * stays a door.
+ */
+function grblState(status, version) {
+  const activeState = status?.activeState;
   if (typeof activeState !== 'string') {
     return null;
   }
-  return GRBL_STATES[activeState.split(':')[0].trim().toLowerCase()] ?? null;
+  const state = GRBL_STATES[activeState.split(':')[0].trim().toLowerCase()] ?? null;
+  if (state === 'door' && /^1\./.test(version ?? '')) {
+    const sub = Number(status.subState ?? activeState.split(':')[1]);
+    if (sub === 0) {
+      return 'hold';
+    }
+    if (sub === 3) {
+      return 'run';
+    }
+  }
+  return state;
 }
 
-function machineState(type, controllerState, workflow, ready) {
+function machineState(type, controllerState, workflow, ready, version) {
   let state = null;
   if (type === 'TinyG' || type === 'g2core') {
     state = TINYG_STATES[controllerState?.sr?.machineState] ?? null;
   } else if (type !== 'Marlin') {
-    state = grblState(controllerState?.status?.activeState);
+    state = grblState(controllerState?.status, version);
   }
   if (state) {
     return state;
@@ -175,7 +192,8 @@ export function normalizeStatus(status) {
   const workflowRaw = status?.workflow?.state;
   const workflow = Object.values(WORKFLOW).includes(workflowRaw) ? workflowRaw : WORKFLOW.idle;
   const ready = status?.ready !== false;
-  const reported = machineState(type, status?.controller?.state, workflow, ready);
+  const version = text(status?.controller?.settings?.version, 40);
+  const reported = machineState(type, status?.controller?.state, workflow, ready, version);
   // A job paused by CNCjs is "on hold" for the user, whatever the controller
   // still reports: Run while it decelerates, Idle once an M0 emptied the
   // planner.
@@ -192,7 +210,7 @@ export function normalizeStatus(status) {
   return {
     port: String(status?.port ?? ''),
     type,
-    version: text(status?.controller?.settings?.version, 40),
+    version,
     connected: true,
     state,
     workflow,

@@ -66,7 +66,7 @@ test('an error pause and an open door', () => {
   status.sender.holdReason = { err: true, msg: 'error:20 (Unsupported command)' };
   assert.equal(normalizeStatus(status).pauseReason, 'error');
   const [door] = fixture('running');
-  door.controller.state.status.activeState = 'Door:1';
+  Object.assign(door.controller.state.status, { activeState: 'Door', subState: 1 });
   const s = normalizeStatus(door);
   assert.equal(s.state, 'door');
   assert.equal(jobHeld(s), true);
@@ -179,4 +179,18 @@ test('events: stopped, interrupted by a closed port, alarm', () => {
     diffEvents(snap('idle'), snap('alarm')).map((e) => e.type),
     ['alarm'],
   );
+});
+
+test('Grbl 1.1 door substates: 0 closed and resumable, 3 resuming; Grbl 0.9 has none', () => {
+  const [status] = fixture('running');
+  const at = (subState, version = '1.1h') => {
+    Object.assign(status.controller.state.status, { activeState: 'Door', subState });
+    status.controller.settings.version = version;
+    return normalizeStatus(status).state;
+  };
+  assert.equal(at(0), 'hold');
+  assert.equal(at(1), 'door');
+  assert.equal(at(2), 'door');
+  assert.equal(at(3), 'run');
+  assert.equal(at(0, '0.9j'), 'door');
 });

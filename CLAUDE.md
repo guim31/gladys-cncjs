@@ -302,3 +302,8 @@ simulateur Grbl du dépôt CNCjs (`grbl-simulator/`, relié à un pseudo-termina
   scène. Jamais de démarrage, de jog ni de G-code. Positions et compteur de lignes limités à un envoi / 15 s
   pendant le mouvement (300 états/min). Une coupure réseau n'est pas une fin de job (les événements comparent
   deux lectures réussies) ; un port fermé pendant un job → `job_finished` `interrupted`.
+- **Relecture du 24/12** : CNCjs sépare `Door:1` en `activeState: 'Door'` + `subState` (Grbl 1.1 : 0 = porte fermée,
+  reprise possible ; 3 = reprise en cours ; 0.9 n'a pas de sous-état). Le filtre d'adresses IP de CNCjs répond
+  **403 sur toutes les routes, `/api/signin` compris** (accès distant non autorisé) : code `forbidden`, message
+  dédié. Selon le contrôleur, `gcode:pause`/`gcode:stop` ne font pas la même chose (Marlin : arrêt de l'envoi
+  seulement ; Smoothie : `stop` depuis une pause renvoie `resume`) : dit dans les Limites des docs.

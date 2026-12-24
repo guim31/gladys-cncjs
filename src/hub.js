@@ -119,6 +119,12 @@ export class Hub {
       await this.publishAllStates();
     }
     this.refreshWidget();
+    if (config.url !== previous.url) {
+      // Another CNCjs: its jobs are not the ones of the previous one.
+      for (const machine of this.machines.values()) {
+        machine.seen = null;
+      }
+    }
     if (linkChanged) {
       this.#restart();
     }
@@ -157,9 +163,15 @@ export class Hub {
     if (this.client) {
       logger.info(`Reading CNCjs at ${this.config.url}`);
       this.#schedule(0);
-    } else {
-      this.updateConnectionStatus();
+      return;
     }
+    // No address any more: nothing is known of the machines.
+    for (const machine of this.machines.values()) {
+      machine.current = offlineSnapshot(machine.port, 'unreachable', machine.seen);
+      this.#publishStates(machine).catch(() => {});
+    }
+    this.refreshWidget();
+    this.updateConnectionStatus();
   }
 
   #schedule(delay) {
@@ -172,7 +184,13 @@ export class Hub {
       if (generation !== this.generation) {
         return;
       }
-      const ok = await this.read();
+      let ok = false;
+      try {
+        ok = await this.read();
+      } catch (err) {
+        // An unexpected answer must not stop the loop (nor the container).
+        logger.warn(`Reading CNCjs failed: ${err.message}`);
+      }
       if (generation === this.generation) {
         this.#schedule(ok ? this.timings.interval : this.timings.retry);
       }
@@ -276,27 +294,28 @@ export class Hub {
   }
 
   async #onFailure(err) {
-    const code =
-      err?.code === 'unauthorized'
-        ? 'unauthorized'
-        : err?.code === 'bad_answer'
-          ? 'bad_answer'
-          : 'unreachable';
-    if (this.reachable !== false || this.error !== code) {
+    const code = ['unauthorized', 'forbidden', 'bad_answer'].includes(err?.code)
+      ? err.code
+      : 'unreachable';
+    const changed = this.reachable !== false || this.error !== code;
+    if (changed) {
       logger.warn(`CNCjs: ${err.message}`);
     } else {
       logger.debug(`CNCjs still failing: ${err.message}`);
     }
     this.reachable = false;
     this.error = code;
-    const state = code === 'unauthorized' ? 'unauthorized' : 'unreachable';
+    const state = code === 'unauthorized' || code === 'forbidden' ? 'unauthorized' : 'unreachable';
     for (const machine of this.machines.values()) {
       // Shown, but not a base for the events: a network blip is not the end
       // of a job. The next answer is compared with the last real one.
       machine.current = offlineSnapshot(machine.port, state, machine.seen);
       await this.#publishStates(machine);
     }
-    this.refreshWidget();
+    if (changed) {
+      // Once per outage: the open dashboards need nothing more until it ends.
+      this.refreshWidget();
+    }
     await this.updateConnectionStatus();
   }
 
@@ -496,6 +515,7 @@ export class Hub {
       await this.gladys.setConnectionStatus(connected, connected ? undefined : statusMessage(code));
     } catch (err) {
       logger.warn(`Cannot set the connection status: ${err.message}`);
+      this.lastStatus = ''; // tried again at the next read
     }
   }
 
@@ -584,7 +604,9 @@ export class Hub {
       list = await client.controllers();
     } catch (err) {
       throw new ActionFailure(
-        failure(['unauthorized', 'bad_answer'].includes(err.code) ? err.code : 'unreachable'),
+        failure(
+          ['unauthorized', 'forbidden', 'bad_answer'].includes(err.code) ? err.code : 'unreachable',
+        ),
       );
     }
     if (list.length === 0) {
